@@ -1,0 +1,382 @@
+<div id="warmUp">
+    <p id="warmUpTimer" class="timer"></p>
+    <p id="warmUpOver" class="text hidden"> WARM-UP OVER</p>
+    <p id="warmUpOn" class="text hidden"> WARM-UP</p>
+    <button id="warmupButton" onclick="startWarmUp()">Start Warm Up</button>
+</div>
+
+<div id="name-container-P1" class="hidden-input text" onclick="activateInputP1()">nameP1</div>
+<input type="text" id="name-input-P1" style="display: none;" onblur="displayNameP1()">
+
+<p id="timerP1" class="timer nextUp"></p>
+
+<div id="name-container-P2" class="hidden-input text" onclick="activateInputP2()">nameP2</div>
+<input type="text" id="name-input-P2" style="display: none;" onblur="displayNameP2()">
+
+<p id="timerP2" class="timer paused"></p>
+
+<span id="onBreak"></span>
+<span id="buttons">
+<button onclick="start()">Start</button>
+</span>
+<span id="info"></span>
+<span style="align-items: end;">
+<button onclick="reset()">Reset</button>
+</span>
+<style>
+body {
+    margin: 0;
+    background: black;
+    color: white;
+    font-family: "Lucida Console", monospace;
+    font-size: 2rem;
+    justify-content: center;
+    align-items: center;
+}
+.hidden-input {
+    border: none;
+    background: none;
+    outline: none;
+    cursor: pointer;
+    height: 10vh;
+}
+.timer {
+    display: flex;
+    margin: 0;
+    justify-content: center;
+    align-items: center;
+    height: 35vh;
+    width: 98vw;
+    font-size: 35vh;
+    text-align: center;
+}
+.text {
+    display: flex;
+    margin: 0;
+    justify-content: center;
+    align-items: center;
+    height: 9vh;
+    width: 99vw;
+    font-size: 8.5vh;
+    text-align: center;
+}
+.hidden {
+    display: none;
+}
+.running {
+    background-color: #000;
+    color: #00ff00;
+}
+
+.paused {
+    background-color: #222;
+    color: #b4b4b4;
+}
+
+.nextUp {
+    border: 0.8rem double #00ff00;
+    background-color: #222;
+    color: #b4b4b4;
+}
+
+.timeout {
+    background-color: #660000;
+    color: #ffffff;
+}
+button {
+    font-size: 2rem;
+    padding: 0.5rem;
+    margin: 0;
+    cursor: pointer;
+}
+</style>
+
+<audio id="longBeep">
+  <source src="./beep-long.mp3" type="audio/mpeg">
+</audio>
+<audio id="shortBeep">
+  <source src="./beep-short.mp3" type="audio/mpeg">
+</audio>
+
+<script>
+    const RUN_TIME = 2 * 1000 * 60;
+    const WARMUP_TIME = 10 * 1000 * 60;
+    var remainingRunTimeP1 = RUN_TIME;
+    var remainingRunTimeP2 = RUN_TIME;
+    document.getElementById("warmUpTimer").innerHTML = formatTime(WARMUP_TIME);
+    document.getElementById("timerP1").innerHTML = formatTime(RUN_TIME);
+    document.getElementById("timerP2").innerHTML = formatTime(RUN_TIME);
+   
+    var warmingUp = false;
+    var warmUpDone = false;
+    var runningP1 = false;
+    var onBreakP1 = false;
+    var runningP2 = false;
+    var onBreakP2 = true;
+    var breakStartTime = new Date().getTime();
+    var pauseStartTime = new Date().getTime();
+    var nameP1 = "nameP1";
+    var nameP2 = "nameP2";
+    var isTyping = false;
+
+    function activateInputP1() {
+        const container = document.getElementById('name-container-P1');
+        const input = document.getElementById('name-input-P1');
+        input.value = nameP1;
+        input.style.display = 'inline';
+        container.style.display = 'none';
+        input.focus();
+        isTyping = true;
+    }
+
+    function displayNameP1() {
+        const container = document.getElementById('name-container-P1');
+        const input = document.getElementById('name-input-P1');
+        nameP1 = input.value;
+        container.textContent = nameP1;
+        input.style.display = 'none';
+        container.style.display = 'inline';
+        isTyping = false;
+    }
+
+
+    function activateInputP2() {
+        const container = document.getElementById('name-container-P2');
+        const input = document.getElementById('name-input-P2');
+        input.value = nameP2;
+        input.style.display = 'inline';
+        container.style.display = 'none';
+        input.focus();
+        isTyping = true;
+    }
+
+    function displayNameP2() {
+        const container = document.getElementById('name-container-P2');
+        const input = document.getElementById('name-input-P2');
+        nameP2 = input.value;
+        container.textContent = nameP2;
+        input.style.display = 'none';
+        container.style.display = 'inline';
+        isTyping = false;
+    }
+   
+    var longBeep = document.getElementById("longBeep");
+    var shortBeep = document.getElementById("shortBeep");
+ 
+    function updateInfoDisplay() {
+        var info = document.getElementById("info")
+        if (warmingUp) {
+            info.innerHTML = "WARM UP";
+        }
+        if (runningP1) {
+            info.innerHTML = nameP1 + " running";
+        }
+        if (runningP2) {
+            info.innerHTML = nameP2 + " running";
+        }
+        if (onBreakP1) {
+            info.innerHTML = "Up next: " + nameP2;
+        }
+        if (onBreakP2) {
+            info.innerHTML = "Up next: " + nameP1;
+        }
+        if (remainingRunTimeP1<=0 && remainingRunTimeP2<=0) {
+            info.innerHTML = "Battle Over"
+        }
+    }
+    var endTime = new Date().getTime();
+
+   
+    function startWarmUp() {
+        if (!warmingUp) {
+            shortBeep.play();
+            warmingUp = true;
+            onBreak = false;
+            endDate = new Date().getTime()
+            endDate += WARMUP_TIME;
+            document.getElementById("warmUp").classList.add("running");
+            document.getElementById("warmUpOn").classList.remove("hidden");
+            document.getElementById("warmupButton").classList.add("hidden");
+        }
+    }
+
+    function start() {
+        if (!warmUpDone) {
+            warmUpDone = true;
+            warmingUp = false;
+        }
+        var warmUp = document.getElementById("warmUp");
+        if(warmUp) {warmUp.remove()};
+        if (onBreakP2) {
+            shortBeep.play();
+            onBreakP2 = false;
+            runningP1 = true;
+            var elP1 = document.getElementById("timerP1");
+            elP1.classList.remove('nextUp');
+            elP1.classList.add('running');
+            endTime = new Date().getTime()
+            endTime += remainingRunTimeP1;
+        }
+        if (onBreakP1) {
+            shortBeep.play();
+            onBreakP1 = false;
+            runningP2 = true;
+            var elP2 = document.getElementById("timerP2");
+            elP2.classList.remove('nextUp');
+            elP2.classList.add('running');
+            endTime = new Date().getTime()
+            endTime += remainingRunTimeP2;
+        }
+        updateInfoDisplay();
+        document.getElementById("buttons").innerHTML = '<button onclick="pause()">Pause</button>';
+    }
+
+    function pause() {
+        pauseStartTime = new Date().getTime();
+        if (runningP1) {
+            shortBeep.play();
+            runningP1 = false;
+            remainingRunTimeP1 = endTime - pauseStartTime;
+            var elP1 = document.getElementById("timerP1");
+            elP1.classList.remove('running');
+            if (remainingRunTimeP2 > 0){
+                onBreakP1 = true;
+                var elP2 = document.getElementById("timerP2");
+                elP2.classList.remove('paused');
+                elP2.classList.add('nextUp');
+                if (remainingRunTimeP1 > 0) {
+                    elP1.classList.add('paused');
+                }
+            } else if (remainingRunTimeP1 > 0) {
+                onBreakP2 = true;
+                elP1.classList.add('nextUp');
+            }
+            if (remainingRunTimeP1 <= 0) {
+                var elP1 = document.getElementById("timerP1");
+                elP1.classList.remove('running');
+                elP1.classList.add('timeOut');
+                elP1.innerHTML = "TIME OUT"
+            }
+        }
+        if (runningP2) {
+            shortBeep.play();
+            runningP2 = false;
+            remainingRunTimeP2 = endTime - pauseStartTime;
+            var elP2 = document.getElementById("timerP2");
+            elP2.classList.remove('running');
+            if (remainingRunTimeP1 > 0){
+                onBreakP2 = true;
+                var elP1 = document.getElementById("timerP1");
+                elP1.classList.remove('paused');
+                elP1.classList.add('nextUp');
+                if (remainingRunTimeP2 > 0) {
+                    elP2.classList.add('paused');
+                }
+            } else if (remainingRunTimeP2 > 0) {
+                var elP2 = document.getElementById("timerP2");
+                onBreakP1 = true;
+                elP2.classList.add('nextUp');
+            }
+            if (remainingRunTimeP2 <= 0) {
+                var elP2 = document.getElementById("timerP2");
+                elP2.classList.remove('running');
+                elP2.classList.add('timeOut');
+                elP2.innerHTML = "TIME OUT"
+            }
+        }
+        updateInfoDisplay();
+        document.getElementById("buttons").innerHTML = '<button onclick="start()">Resume</button>';
+    }
+
+   
+    document.addEventListener("keydown", function(event) {
+        if (event.code === "Space" && !isTyping) {
+            if (runningP1 || runningP2) {
+                pause();
+            } else {
+                start();
+            };
+        }
+        if (event.key === 'Enter') {
+            document.getElementById('name-input-P1').blur();
+            document.getElementById('name-input-P2').blur();
+        }
+    });
+
+    function reset() {
+        if (confirm("Reset?")) {
+            location.reload()
+        }
+    }
+
+    function formatTime(ms) {
+        var sign = ""
+        if (ms<0) {
+            ms = -ms;
+            sign = "-"
+        }
+        const seconds = Math.floor(ms / 1000);
+        const minutes = Math.floor(seconds / 60);
+        const remainingSeconds = seconds % 60;
+        const formattedSeconds = remainingSeconds.toString().padStart(2, '0');
+        const formattedCentiseconds = Math.floor((ms % 1000) / 10).toString().padStart(2, '0');
+        return `${sign}${minutes}:${formattedSeconds}.${formattedCentiseconds}`;
+    }
+
+    // Update the count down every 0.1 second
+    var counterRun = setInterval(function() {
+        var now = new Date().getTime();
+        if (runningP1) {
+            var distance = endTime - now;
+            document.getElementById("timerP1").innerHTML = formatTime(distance);
+            if (distance < 0 && distance > - 1000) {
+                longBeep.play();
+            }
+            if (distance < 0) {
+                pause();
+            }
+        }
+        if (runningP2) {
+            var distance = endTime - now;
+            document.getElementById("timerP2").innerHTML = formatTime(distance);
+            if (distance < 0 && distance > - 1000) {
+                longBeep.play();
+            }
+            if (distance < 0) {
+                pause();
+            }
+        }
+       
+    }, 100);
+
+
+    var counterWarmUp = setInterval(function() {
+        var now = new Date().getTime();
+        if (warmingUp) {
+            var distance = warmingUp ? endDate - now : WARMUP_TIME;
+            if (distance < 0 && distance > - 1000) {
+                longBeep.play();
+            }
+            if (distance < 0) {
+                document.getElementById("warmUpTimer").innerHTML = formatTime(distance);
+                document.getElementById("warmUp").classList.add('timeOut');
+                document.getElementById("warmUpOver").classList.remove("hidden");
+                document.getElementById("warmUpOn").classList.add("hidden");
+                warmUpDone = true;
+            } else {
+                document.getElementById("warmUpTimer").innerHTML = formatTime(distance);
+            }
+        }
+    }, 100);
+
+
+    var counterBreak = setInterval(function() {
+        var now = new Date().getTime();
+        if (warmUpDone && (onBreakP1 || onBreakP2)) {
+            var distance = now - pauseStartTime;
+            document.getElementById("onBreak").innerHTML = 'ON BREAK : ' + formatTime(distance);
+        } else {
+            document.getElementById("onBreak").innerHTML = '';
+        }
+    }, 100);
+</script>
